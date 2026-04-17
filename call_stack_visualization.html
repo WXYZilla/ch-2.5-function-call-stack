@@ -1,0 +1,305 @@
+
+<style>
+  :root { --frame-h: 62px; --gap: 8px; }
+  body { margin: 0; }
+  h2.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .wrap { padding: 1rem 0; font-size: 13px; color: var(--color-text-primary); }
+  .top-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .panel-label { font-size: 11px; color: var(--color-text-secondary); font-weight: 500; text-align: center; margin-bottom: 6px; letter-spacing: .03em; }
+  .stack-col { display: flex; flex-direction: column-reverse; gap: var(--gap); min-height: 340px; justify-content: flex-start; background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px; border: 0.5px solid var(--color-border-tertiary); }
+  .frame { height: var(--frame-h); border-radius: 6px; display: flex; flex-direction: column; justify-content: center; padding: 0 12px; transition: all .35s ease; font-size: 12px; font-weight: 500; opacity: 0; transform: translateY(10px); }
+  .frame.visible { opacity: 1; transform: translateY(0); }
+  .frame.fade { opacity: .25; }
+  .frame-name { font-size: 13px; font-weight: 500; }
+  .frame-detail { font-size: 11px; font-weight: 400; margin-top: 2px; opacity: .75; }
+
+  .c-main   { background: #E6F1FB; border: 0.5px solid #185FA5; color: #0C447C; }
+  .c-exp    { background: #E1F5EE; border: 0.5px solid #0F6E56; color: #085041; }
+  .c-mul    { background: #FAEEDA; border: 0.5px solid #854F0B; color: #633806; }
+  @media (prefers-color-scheme: dark) {
+    .c-main { background: #0C447C; border-color: #B5D4F4; color: #B5D4F4; }
+    .c-exp  { background: #085041; border-color: #9FE1CB; color: #9FE1CB; }
+    .c-mul  { background: #633806; border-color: #FAC775; color: #FAC775; }
+  }
+
+  .info-col { display: flex; flex-direction: column; gap: 8px; }
+  .info-box { background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); padding: 10px 14px; min-height: 56px; display: flex; flex-direction: column; justify-content: center; }
+  .info-key { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 3px; }
+  .info-val { font-size: 18px; font-weight: 500; font-family: var(--font-mono); color: var(--color-text-primary); transition: all .3s; }
+  .info-sub { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+
+  .ret-box { background: #FAEEDA; border: 0.5px solid #854F0B; }
+  @media (prefers-color-scheme: dark) { .ret-box { background: #633806; border-color: #FAC775; } }
+  .ret-box .info-val { color: #633806; }
+  @media (prefers-color-scheme: dark) { .ret-box .info-val { color: #FAC775; } }
+
+  .timeline { margin-top: 4px; }
+  .tl-row { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-bottom: 0.5px solid var(--color-border-tertiary); cursor: pointer; border-radius: 4px; transition: background .15s; }
+  .tl-row:hover { background: var(--color-background-secondary); }
+  .tl-row.active { background: var(--color-background-secondary); }
+  .tl-dot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; flex-shrink: 0; margin-top: 1px; }
+  .dot-main { background: #E6F1FB; color: #0C447C; }
+  .dot-exp  { background: #E1F5EE; color: #085041; }
+  .dot-mul  { background: #FAEEDA; color: #633806; }
+  @media (prefers-color-scheme: dark) {
+    .dot-main { background: #0C447C; color: #B5D4F4; }
+    .dot-exp  { background: #085041; color: #9FE1CB; }
+    .dot-mul  { background: #633806; color: #FAC775; }
+  }
+  .tl-text { font-size: 12px; color: var(--color-text-primary); line-height: 1.5; }
+  .tl-text b { font-weight: 500; }
+  .tl-text .code { font-family: var(--font-mono); background: var(--color-background-secondary); padding: 1px 4px; border-radius: 3px; font-size: 11px; }
+  .ctrl { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+  .ctrl button { font-size: 12px; padding: 5px 14px; }
+  .step-label { font-size: 12px; color: var(--color-text-secondary); margin-left: 4px; }
+  #step-counter { font-size: 12px; color: var(--color-text-secondary); margin-left: auto; }
+</style>
+
+<div class="wrap">
+  <h2 class="sr-only">myExp(2,4) 실행 시 호출 스택, result 누적값, 반환값 레지스터의 단계별 변화</h2>
+
+  <div class="ctrl">
+    <button onclick="prev()">← 이전</button>
+    <button onclick="next()">다음 →</button>
+    <button onclick="reset()">처음으로</button>
+    <span id="step-counter">0 / 0</span>
+  </div>
+
+  <div class="top-grid">
+    <div>
+      <div class="panel-label">호출 스택 (Call Stack)</div>
+      <div class="stack-col" id="stack-col">
+        <div class="frame c-main" id="f-main"><div class="frame-name">main()</div><div class="frame-detail">ans = ?</div></div>
+        <div class="frame c-exp"  id="f-exp"><div class="frame-name">myExp(2, 4)</div><div class="frame-detail" id="exp-detail">result = 1, i = 0</div></div>
+        <div class="frame c-mul"  id="f-mul"><div class="frame-name" id="mul-name">multiply(1, 2)</div><div class="frame-detail" id="mul-detail">a×b = 2</div></div>
+      </div>
+    </div>
+
+    <div class="info-col">
+      <div class="panel-label">myExp result (누적값)</div>
+      <div class="info-box">
+        <div class="info-key">result (myExp 내부)</div>
+        <div class="info-val" id="exp-result">1</div>
+        <div class="info-sub" id="exp-loop">루프 진입 전</div>
+      </div>
+      <div class="panel-label" style="margin-top:4px">반환값 레지스터 (eax/rax)</div>
+      <div class="info-box ret-box">
+        <div class="info-key">multiply 반환값</div>
+        <div class="info-val" id="ret-mul">—</div>
+        <div class="info-sub" id="ret-mul-sub">아직 반환 없음</div>
+      </div>
+      <div class="info-box" style="margin-top:0">
+        <div class="info-key">myExp 반환값</div>
+        <div class="info-val" id="ret-exp">—</div>
+        <div class="info-sub" id="ret-exp-sub">아직 반환 없음</div>
+      </div>
+      <div class="info-box">
+        <div class="info-key">main ans</div>
+        <div class="info-val" id="main-ans">?</div>
+        <div class="info-sub">cout 출력값</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-label">실행 단계 타임라인</div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const steps = [
+  {
+    label:"프로그램 시작 — main() 호출",
+    dot:"dot-main", fn:"main",
+    stack:["main"],
+    expRes:"1", expLoop:"초기화 전",
+    retMul:"—", retMulSub:"아직 반환 없음",
+    retExp:"—", retExpSub:"아직 반환 없음",
+    mainAns:"?",
+    mulName:"multiply(?, ?)", mulDetail:"",
+    expDetail:"result=1, i=0",
+    mainDetail:"ans = ?"
+  },
+  {
+    label:"myExp(2, 4) 호출 → 스택에 프레임 추가",
+    dot:"dot-exp", fn:"myExp",
+    stack:["main","exp"],
+    expRes:"1", expLoop:"i=0, 루프 시작",
+    retMul:"—", retMulSub:"",
+    retExp:"—", retExpSub:"",
+    mainAns:"?",
+    mulName:"multiply(?, ?)", mulDetail:"",
+    expDetail:"result=1, i=0",
+    mainDetail:"ans = ?"
+  },
+  {
+    label:"i=0 : multiply(1, 2) 호출",
+    dot:"dot-mul", fn:"multiply",
+    stack:["main","exp","mul"],
+    expRes:"1", expLoop:"i=0, multiply 호출",
+    retMul:"—", retMulSub:"계산 중",
+    retExp:"—", retExpSub:"",
+    mainAns:"?",
+    mulName:"multiply(1, 2)", mulDetail:"1 × 2 = 2",
+    expDetail:"result=1, i=0",
+    mainDetail:"ans = ?"
+  },
+  {
+    label:"multiply 반환 → eax = 2, result ← 2",
+    dot:"dot-mul", fn:"multiply-ret",
+    stack:["main","exp"],
+    expRes:"2", expLoop:"i=0 완료 → i=1",
+    retMul:"2", retMulSub:"eax ← 2",
+    retExp:"—", retExpSub:"",
+    mainAns:"?",
+    mulName:"multiply(1, 2)", mulDetail:"반환: 2",
+    expDetail:"result=2, i=1",
+    mainDetail:"ans = ?"
+  },
+  {
+    label:"i=1 : multiply(2, 2) 호출",
+    dot:"dot-mul", fn:"multiply",
+    stack:["main","exp","mul"],
+    expRes:"2", expLoop:"i=1, multiply 호출",
+    retMul:"—", retMulSub:"계산 중",
+    retExp:"—", retExpSub:"",
+    mulName:"multiply(2, 2)", mulDetail:"2 × 2 = 4",
+    expDetail:"result=2, i=1",
+    mainDetail:"ans = ?"
+  },
+  {
+    label:"multiply 반환 → eax = 4, result ← 4",
+    dot:"dot-mul", fn:"multiply-ret",
+    stack:["main","exp"],
+    expRes:"4", expLoop:"i=1 완료 → i=2",
+    retMul:"4", retMulSub:"eax ← 4",
+    retExp:"—", retExpSub:"",
+    mulName:"multiply(2, 2)", mulDetail:"반환: 4",
+    expDetail:"result=4, i=2",
+    mainDetail:"ans = ?"
+  },
+  {
+    label:"i=2 : multiply(4, 2) 호출",
+    dot:"dot-mul", fn:"multiply",
+    stack:["main","exp","mul"],
+    expRes:"4", expLoop:"i=2, multiply 호출",
+    retMul:"—", retMulSub:"계산 중",
+    retExp:"—", retExpSub:"",
+    mulName:"multiply(4, 2)", mulDetail:"4 × 2 = 8",
+    expDetail:"result=4, i=2",
+    mainDetail:"ans = ?"
+  },
+  {
+    label:"multiply 반환 → eax = 8, result ← 8",
+    dot:"dot-mul", fn:"multiply-ret",
+    stack:["main","exp"],
+    expRes:"8", expLoop:"i=2 완료 → i=3",
+    retMul:"8", retMulSub:"eax ← 8",
+    retExp:"—", retExpSub:"",
+    mulName:"multiply(4, 2)", mulDetail:"반환: 8",
+    expDetail:"result=8, i=3",
+    mainDetail:"ans = ?"
+  },
+  {
+    label:"i=3 : multiply(8, 2) 호출",
+    dot:"dot-mul", fn:"multiply",
+    stack:["main","exp","mul"],
+    expRes:"8", expLoop:"i=3, multiply 호출",
+    retMul:"—", retMulSub:"계산 중",
+    retExp:"—", retExpSub:"",
+    mulName:"multiply(8, 2)", mulDetail:"8 × 2 = 16",
+    expDetail:"result=8, i=3",
+    mainDetail:"ans = ?"
+  },
+  {
+    label:"multiply 반환 → eax = 16, result ← 16",
+    dot:"dot-mul", fn:"multiply-ret",
+    stack:["main","exp"],
+    expRes:"16", expLoop:"i=3 완료 → i=4, 루프 종료",
+    retMul:"16", retMulSub:"eax ← 16",
+    retExp:"—", retExpSub:"",
+    mulName:"multiply(8, 2)", mulDetail:"반환: 16",
+    expDetail:"result=16, i=4 (종료)",
+    mainDetail:"ans = ?"
+  },
+  {
+    label:"myExp 반환 → eax = 16, 프레임 제거",
+    dot:"dot-exp", fn:"myExp-ret",
+    stack:["main"],
+    expRes:"16", expLoop:"루프 종료, return result",
+    retMul:"16", retMulSub:"이전 multiply 반환값",
+    retExp:"16", retExpSub:"eax ← 16",
+    mainAns:"?",
+    mulName:"", mulDetail:"",
+    expDetail:"return 16",
+    mainDetail:"ans = 16"
+  },
+  {
+    label:"main() : ans = 16, cout 출력 후 종료",
+    dot:"dot-main", fn:"done",
+    stack:[],
+    expRes:"16", expLoop:"실행 완료",
+    retMul:"16", retMulSub:"",
+    retExp:"16", retExpSub:"",
+    mainAns:"16",
+    mulName:"", mulDetail:"",
+    expDetail:"(반환됨)",
+    mainDetail:"ans = 16 ✓"
+  }
+];
+
+let cur = 0;
+
+function buildTimeline() {
+  const tl = document.getElementById("timeline");
+  tl.innerHTML = "";
+  steps.forEach((s, i) => {
+    const row = document.createElement("div");
+    row.className = "tl-row" + (i === cur ? " active" : "");
+    row.innerHTML = `<div class="tl-dot ${s.dot}">${i+1}</div><div class="tl-text">${s.label}</div>`;
+    row.onclick = () => { cur = i; render(); };
+    tl.appendChild(row);
+  });
+}
+
+function render() {
+  const s = steps[cur];
+  const fMain = document.getElementById("f-main");
+  const fExp  = document.getElementById("f-exp");
+  const fMul  = document.getElementById("f-mul");
+
+  fMain.querySelector(".frame-detail").textContent = s.mainDetail || "ans = ?";
+
+  const showMain = s.stack.includes("main");
+  const showExp  = s.stack.includes("exp");
+  const showMul  = s.stack.includes("mul");
+
+  fMain.className = "frame c-main" + (showMain ? " visible" : "");
+  fExp.className  = "frame c-exp"  + (showExp  ? " visible" : "");
+  fMul.className  = "frame c-mul"  + (showMul  ? " visible" : "");
+
+  if (s.mulName) {
+    document.getElementById("mul-name").textContent = s.mulName;
+    document.getElementById("mul-detail").textContent = s.mulDetail;
+  }
+  document.getElementById("exp-detail").textContent = s.expDetail;
+
+  document.getElementById("exp-result").textContent = s.expRes;
+  document.getElementById("exp-loop").textContent   = s.expLoop;
+  document.getElementById("ret-mul").textContent    = s.retMul;
+  document.getElementById("ret-mul-sub").textContent= s.retMulSub || "";
+  document.getElementById("ret-exp").textContent    = s.retExp;
+  document.getElementById("ret-exp-sub").textContent= s.retExpSub || "";
+  document.getElementById("main-ans").textContent   = s.mainAns !== undefined ? s.mainAns : "?";
+
+  document.getElementById("step-counter").textContent = `${cur+1} / ${steps.length}`;
+  buildTimeline();
+}
+
+function next()  { if (cur < steps.length-1) { cur++; render(); } }
+function prev()  { if (cur > 0) { cur--; render(); } }
+function reset() { cur = 0; render(); }
+
+render();
+</script>
